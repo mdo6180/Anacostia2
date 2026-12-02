@@ -21,13 +21,13 @@ class FileSystemProducer(Producer):
             content (Any, optional): Optional content associated with the artifact. Defaults to None.
         """
 
+        commit_path.parent.mkdir(parents=True, exist_ok=True)  # Ensure the parent directory exists
+        shutil.move(file_path, commit_path)  # Move the file to the producer's directory
+
         # register the artifact into the database using the base class method
-        artifact_hash = hash_file(file_path)
+        artifact_hash = hash_file(commit_path)
         artifact_location = json.dumps({"path": str(commit_path)})
         artifact = Artifact(hash=artifact_hash, location=artifact_location)
         super().register_artifact(artifact, metadata, content)
-
-        commit_path.parent.mkdir(parents=True, exist_ok=True)  # Ensure the parent directory exists
-        shutil.move(file_path, commit_path)  # Move the file to the producer's directory
 
         return artifact  # Return the registered artifact for further use if needed
