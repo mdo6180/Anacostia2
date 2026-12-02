@@ -11,7 +11,20 @@ from anacostia.utils.logging import log
 
 
 class FileSystemProducer(Producer):
+    """
+    A specialized Producer that handles artifacts stored in the local filesystem.
+    It moves files to a specified commit directory and registers them in the database.
+    """
+
     def __init__(self, name: str, commit_directory: Path, logger=None):
+        """
+        Initialize a FileSystemProducer instance.
+
+        Args:
+            name (str): The name of the producer.
+            commit_directory (Path): The directory where artifacts will be stored locally.
+            logger (Logger, optional): A logger instance for logging messages. Defaults to None.
+        """
         super().__init__(name=name, logger=logger)
 
         self.directory = commit_directory

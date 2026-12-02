@@ -11,6 +11,11 @@ sql = str   # alias of the str type for syntax highlighting using the Python Inl
 
 
 class Producer:
+    """
+    Base class for all producers in the Anacostia framework.
+    Producers are responsible for registering artifacts in the database and managing their lifecycle.
+    """
+
     def __init__(self, name: str, logger: Logger = None):
         """
         Initialize a Producer instance.

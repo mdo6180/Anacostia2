@@ -7,6 +7,11 @@ from anacostia.utils.types import Artifact, JsonDict
 
 
 class RemoteProducer(Producer):
+    """
+    A specialized Producer that handles artifacts stored in a remote server.
+    It uploads files to a remote server and registers them in the database.
+    """
+
     def upload_artifact(self, artifact: Artifact, metadata: JsonDict = None, content: Any = None):
         """
         Upload an artifact to a remote server.
