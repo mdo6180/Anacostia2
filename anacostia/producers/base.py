@@ -4,33 +4,25 @@ from typing import Any
 from pathlib import Path
 
 from anacostia.utils.connection import ConnectionManager
-from anacostia.utils.logging import log
 from anacostia.utils.types import Artifact, JsonDict
-from anacostia.utils.hashing import hash_file
 
 sql = str   # alias of the str type for syntax highlighting using the Python Inline Source Syntax Highlighting extension by Sam Willis in VSCode.
 
 
 
 class Producer:
-    def __init__(self, name: str, commit_directory: Path, logger: Logger = None):
+    def __init__(self, name: str, logger: Logger = None):
         """
         Initialize a Producer instance.
         
         Args:
             name (str): The name of the producer.
-            commit_directory (Path): The directory where artifacts will be stored locally.
             logger (Logger, optional): A logger instance for logging messages. Defaults to None.
         """
 
         self.name = name
         self.logger = logger
         self.run_id = 0
-
-        self.directory = commit_directory
-        if not self.directory.exists():
-            log(f"Directory {self.directory} does not exist. Creating it.", level="info", logger=self.logger)
-            self.directory.mkdir(parents=True, exist_ok=True)
 
         self.global_usage_table_name = "artifact_usage_events"
         self.local_table_name = f"{self.name}_local"
@@ -64,9 +56,6 @@ class Producer:
     def set_pipeline_name(self, pipeline_name: str):
         self.pipeline_name = pipeline_name
 
-    def get_commit_directory(self) -> Path:
-        return self.directory
-    
     def set_run_id(self, run_id: int):
         self.run_id = run_id
 

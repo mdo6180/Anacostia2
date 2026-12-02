@@ -6,10 +6,22 @@ import shutil
 from anacostia.producers.base import Producer
 from anacostia.utils.hashing import hash_file
 from anacostia.utils.types import Artifact, JsonDict
+from anacostia.utils.logging import log
 
 
 
 class FileSystemProducer(Producer):
+    def __init__(self, name: str, commit_directory: Path, logger=None):
+        super().__init__(name=name, logger=logger)
+
+        self.directory = commit_directory
+        if not self.directory.exists():
+            log(f"Directory {self.directory} does not exist. Creating it.", level="info", logger=self.logger)
+            self.directory.mkdir(parents=True, exist_ok=True)
+
+    def get_commit_directory(self) -> Path:
+        return self.directory
+    
     def register_artifact(self, file_path: Path, commit_path: Path, metadata: JsonDict = None, content: Any = None):
         """
         Moves the file from its current location to the producer's commit directory and registers it in the database.
