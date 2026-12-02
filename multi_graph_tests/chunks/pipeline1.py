@@ -5,7 +5,8 @@ import logging
 from anacostia.streams.filesystem import DirectoryStream
 from anacostia.transports.base import BaseTransport
 from anacostia.consumer import Consumer
-from anacostia.producer import Producer
+from anacostia.producers.base import Producer
+from anacostia.producers.filesystem import FileSystemProducer
 from anacostia.node import Stage
 from anacostia.dag import Graph
 from anacostia.utils.debug import attach_debugger
@@ -51,7 +52,7 @@ logger = logging.getLogger(__name__)
 # Assemble the first stage of the pipeline with a stream, consumer, producer, and transport
 stream = DirectoryStream(name="odd_folder", directory=input_path1, logger=logger)
 stream_consumer_odd = Consumer(name="stream_consumer_odd", stream=stream, logger=logger)
-producer = Producer(name="test_producer", directory=producer_path, logger=logger)
+producer = FileSystemProducer(name="test_producer", commit_directory=producer_path, logger=logger)
 simple_transport = BaseTransport(
     name="combined_transport", transfers_directory=transport_package_dir, destination_pipeline_name="Pipeline2", logger=logger
 )
@@ -97,9 +98,9 @@ def node_func():
 
                     # Commit the output artifact to the producer
                     committed_path = producer_path / f"dataset{stage.run_id}" / f"output_{stage.run_id}.txt"
-                    committed_artifact = producer.commit_artifact(
-                        artifact_staging_path=output_file_path,
-                        artifact_final_path=committed_path
+                    committed_artifact = producer.register_artifact(
+                        file_path=output_file_path,
+                        commit_path=committed_path
                     )              
 
                 # copy the committed artifact to the transport package's data folder

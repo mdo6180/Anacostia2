@@ -1,10 +1,7 @@
 import json
 from logging import Logger
-import os
-import hashlib
-from typing import Any, Tuple
+from typing import Any
 from pathlib import Path
-import shutil
 
 from anacostia.utils.connection import ConnectionManager
 from anacostia.utils.logging import log
@@ -76,7 +73,7 @@ class Producer:
     def initialize_db_connection(self, filename: str):
         self.conn_manager = ConnectionManager(db_path=filename, logger=self.logger)
     
-    def register_artifact(self, artifact: Artifact, metadata: JsonDict = None, content: Any = None):
+    def register_artifact(self, artifact: Artifact, metadata: JsonDict = None, content: Any = None) -> Artifact:
         """
         Register an artifact in the local and global database tables.
         Implement your own logic to handle the artifact registration (hashing, storing, etc.) and then call this method to register the artifact.
@@ -128,3 +125,5 @@ class Producer:
             artifact_hash=artifact_hash,
             run_id=self.run_id,
         )
+
+        return artifact

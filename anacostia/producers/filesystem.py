@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 from typing import Any
+import shutil
 
 from anacostia.producers.base import Producer
 from anacostia.utils.hashing import hash_file
@@ -9,8 +10,24 @@ from anacostia.utils.types import Artifact, JsonDict
 
 
 class FileSystemProducer(Producer):
-    def register_artifact(self, file_path: Path, metadata: JsonDict = None, content: Any = None):
+    def register_artifact(self, file_path: Path, commit_path: Path, metadata: JsonDict = None, content: Any = None):
+        """
+        Moves the file from its current location to the producer's commit directory and registers it in the database.
+
+        Args:
+            file_path (Path): The current location of the file to be registered.
+            commit_path (Path): The target location in the producer's commit directory where the file will be moved. Note that this path must be within the producer's commit directory.
+            metadata (JsonDict, optional): Optional metadata associated with the artifact. Defaults to None.
+            content (Any, optional): Optional content associated with the artifact. Defaults to None.
+        """
+
+        # register the artifact into the database using the base class method
         artifact_hash = hash_file(file_path)
-        artifact_location = json.dumps({"path": str(file_path)})
+        artifact_location = json.dumps({"path": str(commit_path)})
         artifact = Artifact(hash=artifact_hash, location=artifact_location)
         super().register_artifact(artifact, metadata, content)
+
+        commit_path.parent.mkdir(parents=True, exist_ok=True)  # Ensure the parent directory exists
+        shutil.move(file_path, commit_path)  # Move the file to the producer's directory
+
+        return artifact  # Return the registered artifact for further use if needed
