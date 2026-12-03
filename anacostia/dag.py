@@ -17,6 +17,7 @@ from anacostia.utils.logging import log
 from anacostia.utils.hashing import hash_file_object
 from anacostia.utils.extraction import inspect_tar_gz, extract_tar_gz
 from anacostia.utils.merkle_tree import ProofEntry, verify_proof
+from anacostia.utils.logging import log_exception
 
 sql = str   # alias of the str type for syntax highlighting using the Python Inline Source Syntax Highlighting extension by Sam Willis in VSCode.
 
@@ -351,7 +352,7 @@ class Graph:
                                     json.dump(chunk_manifest, f, indent=4)
 
                     except Exception as e:
-                        log(f"Failed to process chunk package {chunk_tar}: {e}", level="error", logger=self.logger)
+                        log_exception(exception=e, message=f"Failed to process chunk package {chunk_tar}", logger=self.logger)
                         continue
 
             time.sleep(0.2)  # Sleep for a short duration to avoid busy waiting
