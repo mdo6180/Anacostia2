@@ -33,6 +33,7 @@ class FileSystemProducer(Producer):
             self.directory.mkdir(parents=True, exist_ok=True)
 
     def get_commit_directory(self) -> Path:
+        """Get the commit directory where artifacts are stored."""
         return self.directory
     
     def register_artifact(self, file_path: Path, commit_path: Path, metadata: JsonDict = None, content: Any = None):
