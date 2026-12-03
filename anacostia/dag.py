@@ -136,7 +136,9 @@ class Graph:
                                 tar.extractfile(str(transfer_folder / "transfer_manifest.json")) as manifest_file, 
                                 tar.extractfile(str(transfer_folder / "signature.json")) as signature_file
                             ):
+                                manifest = json.load(manifest_file)
                                 manifest_signature = json.load(signature_file)
+
                                 expected_sha256 = manifest_signature['manifest_hash']
                                 if expected_sha256 is None:
                                     log(f"Transfer package {transfer_package} does not contain a SHA-256 hash in signature.json. Skipping.", level="warning", logger=self.logger)
@@ -148,10 +150,6 @@ class Graph:
                                     log(f"SHA-256 hash mismatch for transfer package {transfer_package}. Expected: {expected_sha256}, Actual: {actual_sha256}. Skipping.", level="error", logger=self.logger)
                                     continue
 
-                                # Rewind the stream pointer back to the start of the file
-                                manifest_file.seek(0)
-
-                                manifest = json.load(manifest_file)
                                 destination_pipeline_name = manifest["destination_pipeline_name"]
                                 if destination_pipeline_name != self.name:
                                     log(f"Destination pipeline '{destination_pipeline_name}' does not match current graph name '{self.name}'. Skipping.", level="error", logger=self.logger)
@@ -179,7 +177,7 @@ class Graph:
                             )
 
                     except Exception as e:
-                        log(f"Failed to extract transfer package {transfer_package}: {e}", level="error", logger=self.logger)
+                        log_exception(exception=e, message=f"Failed to extract transfer package {transfer_package}", logger=self.logger)
                         continue
 
                     # After extracting, we can remove the original tar file
