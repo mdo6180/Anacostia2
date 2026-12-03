@@ -7,7 +7,6 @@ from logging import Logger
 from pathlib import Path
 import tarfile
 import os
-import hashlib
 import tarfile
 
 from anacostia.streams.base import Stream
@@ -286,18 +285,27 @@ class Graph:
 
                             chunk_folder = contents[0]   # first member of the tar file is the name of the chunk folder, which is also the transfer_id
                             with (
-                                tar.extractfile(str(chunk_folder / "transfer_manifest.json")) as manifest_file,
+                                tar.extractfile(str(chunk_folder / "transfer_manifest.json")) as transfer_manifest_file,
                                 tar.extractfile(str(chunk_folder / "signature.json")) as signature_file,
                                 tar.extractfile(str(chunk_folder / "chunk.json")) as chunk_manifest_file
                             ):
-                                manifest = json.load(manifest_file)
-                                destination_pipeline_name = manifest["destination_pipeline_name"]
+                                transfer_manifest = json.load(transfer_manifest_file)
+                                signature_json = json.load(signature_file)
+                                chunk_manifest = json.load(chunk_manifest_file)
+
+                                destination_pipeline_name = transfer_manifest["destination_pipeline_name"]
                                 if destination_pipeline_name != self.name:
                                     log(f"Destination pipeline '{destination_pipeline_name}' does not match current graph name '{self.name}'. Skipping chunk package {chunk_tar}.", level="error", logger=self.logger)
                                     continue
 
-                                transfer_id = manifest["transfer_id"]
-                                chunk_count = manifest["chunk_count"]
+                                actual_manifest_hash = hash_file_object(transfer_manifest_file)
+                                expected_manifest_hash = signature_json['manifest_hash']
+                                if actual_manifest_hash != expected_manifest_hash:
+                                    log(f"SHA-256 hash mismatch for transfer_manifest.json in chunk package {chunk_tar}. Expected: {expected_manifest_hash}, Actual: {actual_manifest_hash}. Skipping.", level="error", logger=self.logger)
+                                    continue
+
+                                transfer_id = transfer_manifest["transfer_id"]
+                                chunk_count = transfer_manifest["chunk_count"]
 
                                 # create a temporary directory to extract the chunk tar file
                                 temp_extract_dir = self.chunks_directory / transfer_id
@@ -310,14 +318,13 @@ class Graph:
 
                                 # Save transfer_manifest.json
                                 with open(temp_extract_dir / "transfer_manifest.json", "w") as f:
-                                    json.dump(manifest, f, indent=4)
+                                    json.dump(transfer_manifest, f, indent=4)
 
                                 # Save signature.json
                                 with open(temp_extract_dir / "signature.json", "w") as f:
-                                    json.dump(json.load(signature_file), f, indent=4)
+                                    json.dump(signature_json, f, indent=4)
 
                                 # Transfer over chunk.json and chunk-*.bin files to the temp_chunks_dir
-                                chunk_manifest = json.load(chunk_manifest_file)
                                 chunk_filename = Path(chunk_manifest["chunk_info"]["filename"])
                                 expected_chunk_hash = chunk_manifest["chunk_info"]["sha256"]
                                 merkle_root = chunk_manifest["merkle_root"]

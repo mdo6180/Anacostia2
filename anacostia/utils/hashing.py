@@ -3,8 +3,10 @@ from typing import IO
 from pathlib import Path
 
 
+
 def hash_file_object(file_obj: IO[bytes]) -> str:
-    """Reads bytes from a file-like object in chunks and returns its hex hash.
+    """
+    Reads bytes from a file-like object in chunks and returns its hex hash.
 
     Args:
         file_obj: An open binary file-like object (e.g., from open(),
@@ -13,14 +15,20 @@ def hash_file_object(file_obj: IO[bytes]) -> str:
     Returns:
         The hex-encoded string of the calculated hash.
     """
-    # Initialize the hasher based on the selected algorithm string
+
+    original_position = file_obj.tell()     # Store the original position of the file object to restore it later
     digest = hashlib.sha256()
 
-    # Read the file in 64KB chunks to efficiently handle large files
-    for chunk in iter(lambda: file_obj.read(65536), b""):
-        digest.update(chunk)
+    try:
+        file_obj.seek(0)    # Move the file object's position to the beginning to ensure we hash the entire content
 
-    return digest.hexdigest()
+        while chunk := file_obj.read(65536):
+            digest.update(chunk)
+
+        return digest.hexdigest()
+
+    finally:
+        file_obj.seek(original_position)    # Restore the file object's position to its original state after hashing
 
 
 def hash_string(input_string: str) -> str:
