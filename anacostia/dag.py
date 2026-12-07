@@ -303,8 +303,18 @@ class Graph:
                                     log(f"SHA-256 hash mismatch for transfer_manifest.json in chunk package {chunk_tar}. Expected: {expected_manifest_hash}, Actual: {actual_manifest_hash}. Skipping.", level="error", logger=self.logger)
                                     continue
 
+                                """
+                                self.conn_manager.insert_run_event(
+                                    artifact_hash=actual_manifest_hash,
+                                    node_name="pipeline",
+                                    pipeline_name=self.name,
+                                    state="received",
+                                    details={"chunk": str(chunk_tar.name)}
+                                )
+                                """
+
                                 transfer_id = transfer_manifest["transfer_id"]
-                                chunk_count = transfer_manifest["chunk_count"]
+                                num_chunks_expected = transfer_manifest["chunk_count"]
 
                                 # create a temporary directory to extract the chunk tar file
                                 temp_extract_dir = self.chunks_directory / transfer_id
@@ -346,8 +356,14 @@ class Graph:
                                         shutil.copyfileobj(chunk_file, f)
 
                                 temp_chunk_json_path = temp_chunks_dir / f"{chunk_filename.stem}.json"
-                                with open(temp_chunk_json_path, "w") as f:
+                                with open(temp_chunk_json_path, "w", encoding="utf-8") as f:
                                     json.dump(chunk_manifest, f, indent=4)
+
+                                """
+                                current_chunk_count = sum(1 for f in temp_chunks_dir.glob("*.bin") if f.is_file())
+                                if current_chunk_count == num_chunks_expected:
+                                    log(f"All {num_chunks_expected} chunks for transfer {transfer_id} have been received. Combining chunks.", level="info", logger=self.logger)
+                                """
 
                     except Exception as e:
                         log_exception(exception=e, message=f"Failed to process chunk package {chunk_tar}", logger=self.logger)
