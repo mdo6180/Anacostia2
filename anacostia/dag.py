@@ -359,11 +359,11 @@ class Graph:
                                 with open(temp_chunk_json_path, "w", encoding="utf-8") as f:
                                     json.dump(chunk_manifest, f, indent=4)
 
-                                """
                                 current_chunk_count = sum(1 for f in temp_chunks_dir.glob("*.bin") if f.is_file())
                                 if current_chunk_count == num_chunks_expected:
                                     log(f"All {num_chunks_expected} chunks for transfer {transfer_id} have been received. Combining chunks.", level="info", logger=self.logger)
-                                """
+
+                        os.remove(chunk_tar)  # Remove the original chunk tar file after processing
 
                     except Exception as e:
                         log_exception(exception=e, message=f"Failed to process chunk package {chunk_tar}", logger=self.logger)
