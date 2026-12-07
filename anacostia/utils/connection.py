@@ -108,6 +108,28 @@ class ConnectionManager:
             """
             cursor.execute(query)
 
+            query: sql = f"""
+                CREATE TABLE IF NOT EXISTS chunks (
+                    chunk_hash TEXT PRIMARY KEY,
+                    chunk_manifest_hash TEXT NOT NULL,
+                    transfer_id TEXT,
+                    state TEXT CHECK (state IN ('created', 'sent', 'received', 'packaged', 'unpackaged', 'deleted')) NOT NULL,
+                    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+            """
+            cursor.execute(query)
+
+    def insert_chunk_event(self, chunk_hash: str, chunk_manifest_hash: str, transfer_id: str, state: str) -> None:
+        if state not in ['created', 'sent', 'received', 'packaged', 'unpackaged', 'deleted']:
+            raise Exception(f"State {state} must be one of these values: 'created', 'sent', 'received', 'packaged', 'unpackaged', 'deleted'")
+
+        with self.write_cursor() as cursor:
+            query: sql = f"""
+                INSERT OR REPLACE INTO chunks (chunk_hash, chunk_manifest_hash, transfer_id, state) 
+                VALUES (?, ?, ?, ?);
+            """
+            cursor.execute(query, (chunk_hash, chunk_manifest_hash, transfer_id, state))
+
     def insert_node(self, node_name: str, node_type: str, pipeline_name: str) -> None:
         with self.write_cursor() as cursor:
             query: sql = f"""

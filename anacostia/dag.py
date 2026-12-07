@@ -303,16 +303,6 @@ class Graph:
                                     log(f"SHA-256 hash mismatch for transfer_manifest.json in chunk package {chunk_tar}. Expected: {expected_manifest_hash}, Actual: {actual_manifest_hash}. Skipping.", level="error", logger=self.logger)
                                     continue
 
-                                """
-                                self.conn_manager.insert_run_event(
-                                    artifact_hash=actual_manifest_hash,
-                                    node_name="pipeline",
-                                    pipeline_name=self.name,
-                                    state="received",
-                                    details={"chunk": str(chunk_tar.name)}
-                                )
-                                """
-
                                 transfer_id = transfer_manifest["transfer_id"]
                                 num_chunks_expected = transfer_manifest["chunk_count"]
 
@@ -326,11 +316,11 @@ class Graph:
                                     temp_chunks_dir.mkdir(parents=True, exist_ok=True)
 
                                 # Save transfer_manifest.json
-                                with open(temp_extract_dir / "transfer_manifest.json", "w") as f:
+                                with open(temp_extract_dir / "transfer_manifest.json", "w", encoding="utf-8") as f:
                                     json.dump(transfer_manifest, f, indent=4)
 
                                 # Save signature.json
-                                with open(temp_extract_dir / "signature.json", "w") as f:
+                                with open(temp_extract_dir / "signature.json", "w", encoding="utf-8") as f:
                                     json.dump(signature_json, f, indent=4)
 
                                 # Transfer over chunk.json and chunk-*.bin files to the temp_chunks_dir
@@ -339,6 +329,7 @@ class Graph:
                                 merkle_root = chunk_manifest["merkle_root"]
                                 merkle_proof = chunk_manifest["merkle_proof"]
                                 merkle_proof = [ProofEntry(side=entry["side"], hash=bytes.fromhex(entry["hash"])) for entry in merkle_proof]
+                                chunk_manifest_hash = hash_file_object(chunk_manifest_file)
 
                                 # Extract the chunk binary file to the temp_chunks_dir
                                 with tar.extractfile(str(chunk_folder / chunk_filename)) as chunk_file:
@@ -354,6 +345,13 @@ class Graph:
 
                                     with open(temp_chunks_dir / chunk_filename.name, "wb") as f:
                                         shutil.copyfileobj(chunk_file, f)
+
+                                    self.conn_manager.insert_chunk_event(
+                                        chunk_hash=chunk_hash,
+                                        chunk_manifest_hash=chunk_manifest_hash,
+                                        transfer_id=transfer_id,
+                                        state="received"
+                                    )
 
                                 temp_chunk_json_path = temp_chunks_dir / f"{chunk_filename.stem}.json"
                                 with open(temp_chunk_json_path, "w", encoding="utf-8") as f:
