@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import hashlib
 import os
+import shutil
 
 from anacostia.utils.merkle_tree import ProofEntry
 
@@ -191,3 +192,21 @@ def recombine_file(
         raise
 
     return output_path
+
+
+def combine_binary_files(
+    file_paths: list[str | Path],
+    output_path: str | Path,
+    buffer_size: int = 1024 * 1024,
+) -> None:
+    if not file_paths:
+        raise ValueError("No binary files provided.")
+
+    with open(output_path, "wb") as output_file:
+        for file_path in file_paths:
+            with open(file_path, "rb") as input_file:
+                shutil.copyfileobj(
+                    input_file,
+                    output_file,
+                    length=buffer_size,
+                )

@@ -18,6 +18,7 @@ from anacostia.utils.hashing import hash_file_object
 from anacostia.utils.extraction import inspect_tar_gz, extract_tar_gz
 from anacostia.utils.merkle_tree import ProofEntry, verify_proof
 from anacostia.utils.logging import log_exception
+from anacostia.utils.chunk import combine_binary_files
 
 sql = str   # alias of the str type for syntax highlighting using the Python Inline Source Syntax Highlighting extension by Sam Willis in VSCode.
 
@@ -360,6 +361,13 @@ class Graph:
                                 current_chunk_count = sum(1 for f in temp_chunks_dir.glob("*.bin") if f.is_file())
                                 if current_chunk_count == num_chunks_expected:
                                     log(f"All {num_chunks_expected} chunks for transfer {transfer_id} have been received. Combining chunks.", level="info", logger=self.logger)
+
+                                    combined_file_path = temp_extract_dir / f"data.tar.gz"
+                                    binary_chunk_files = sorted(temp_chunks_dir.glob("chunk-*.bin"), key=lambda x: x.name)
+                                    combine_binary_files(binary_chunk_files, combined_file_path)
+
+                                    tar_extract_dir = temp_extract_dir / "data"
+                                    extract_tar_gz(combined_file_path, tar_extract_dir)
 
                         os.remove(chunk_tar)  # Remove the original chunk tar file after processing
 
