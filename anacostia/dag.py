@@ -120,6 +120,7 @@ class Graph:
                             if transfer_folder / "chunk.json" in contents:
                                 log(f"Transfer package {transfer_package} contains a chunk.json. Moving to chunks receiving directory.", level="info", logger=self.logger)
                                 transfer_package.rename(self.chunks_receiving_directory / transfer_package.name)
+                                continue
 
                             if transfer_folder / "transfer_manifest.json" not in contents:
                                 log(f"Transfer package {transfer_package} does not contain a transfer_manifest.json. Skipping.", level="warning", logger=self.logger)
@@ -127,10 +128,6 @@ class Graph:
 
                             if transfer_folder / "signature.json" not in contents:
                                 log(f"Transfer package {transfer_package} does not contain a signature.json. Skipping.", level="warning", logger=self.logger)
-                                continue
-
-                            if transfer_folder / "anacostia.db" not in contents:
-                                log(f"Transfer package {transfer_package} does not contain anacostia.db. Skipping.", level="warning", logger=self.logger)
                                 continue
 
                             with (
@@ -198,12 +195,6 @@ class Graph:
 
             for transfer_folder in self.staging_directory.iterdir():
                 if transfer_folder.is_dir() and transfer_folder.name.startswith("transfer_"):
-                    incoming_db_path = transfer_folder / "anacostia.db"
-                    alias = "incoming"
-
-                    with AttachedConnectionManager(self.db_path, logger=self.logger) as attached_connection_manager:
-                        attached_connection_manager.import_incoming_db(alias, incoming_db_path)
-
                     data_compress_path = transfer_folder / "data.tar.gz"
 
                     # inspect data.tar.gz file using the information in transfer_manifest.json before extracting it to the transfer folder.
@@ -239,8 +230,14 @@ class Graph:
                         # uncompress the data.tar.gz file into the transfer folder and remove the data.tar.gz file
                         data_folder = transfer_folder / "data"
                         extract_tar_gz(data_compress_path, data_folder)
-
                         os.remove(data_compress_path)
+
+                        # After extracting the data.tar.gz file, we can import the anacostia.db file into the main database using an attached connection.
+                        incoming_db_path = transfer_folder / "data" / "anacostia.db"
+                        alias = "incoming"
+
+                        with AttachedConnectionManager(self.db_path, logger=self.logger) as attached_connection_manager:
+                            attached_connection_manager.import_incoming_db(alias, incoming_db_path)
 
                         # extract_tar_gz unpacked the data.tar.gz file into a "data" folder inside the transfer folder. 
                         # The artifacts are now located in transfer_folder/data/data
@@ -373,6 +370,7 @@ class Graph:
 
                                     # Move the extracted "data" folder to the temp_extract_dir and remove the temporary extraction directory
                                     shutil.move(str(tar_extract_dir / "data"), str(temp_extract_dir))
+                                    shutil.move(str(temp_extract_dir / "data" / "anacostia.db"), str(temp_extract_dir / "anacostia.db"))
 
                                     # After processing, we can remove the temporary extraction directory and the original chunk tar file
                                     shutil.rmtree(tar_extract_dir)     # Remove the temporary extraction directory after processing

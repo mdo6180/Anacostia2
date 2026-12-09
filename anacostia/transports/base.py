@@ -286,6 +286,9 @@ class BaseTransport:
 
         # create transfer package once user is done adding files to the package
         try:
+            # Copy database file to the /data directory
+            self.conn_manager.copy_database(self.data_folder_path / "anacostia.db")
+
             # Creating tar file from the /data folder
             # transfer_7bs43.../data -> transfer_7bs43.../data.tar
             tar_path = package_path / "data.tar"
@@ -355,9 +358,6 @@ class BaseTransport:
                 manifest_signature=transfer_manifest_signature.manifest_signature,  # Placeholder for actual signature
                 manifest=json.dumps(asdict(transfer_manifest))
             )
-
-            # Copy database file to the package directory
-            self.conn_manager.copy_database(package_path / "anacostia.db")
 
             if num_chunks == 1:
                 # Creating the final tar file before sending to receiver pipeline
