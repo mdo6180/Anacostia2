@@ -362,12 +362,22 @@ class Graph:
                                 if current_chunk_count == num_chunks_expected:
                                     log(f"All {num_chunks_expected} chunks for transfer {transfer_id} have been received. Combining chunks.", level="info", logger=self.logger)
 
+                                    # Combine the binary chunk files into a single data.tar.gz file
                                     combined_file_path = temp_extract_dir / f"data.tar.gz"
                                     binary_chunk_files = sorted(temp_chunks_dir.glob("chunk-*.bin"), key=lambda x: x.name)
                                     combine_binary_files(binary_chunk_files, combined_file_path)
 
-                                    tar_extract_dir = temp_extract_dir / "data"
+                                    # Extract the combined data.tar.gz file into a "./data/data/" folder inside the temp_extract_dir
+                                    tar_extract_dir = temp_extract_dir / "temp_data"
                                     extract_tar_gz(combined_file_path, tar_extract_dir)
+
+                                    # Move the extracted "data" folder to the temp_extract_dir and remove the temporary extraction directory
+                                    shutil.move(str(tar_extract_dir / "data"), str(temp_extract_dir))
+
+                                    # After processing, we can remove the temporary extraction directory and the original chunk tar file
+                                    shutil.rmtree(tar_extract_dir)     # Remove the temporary extraction directory after processing
+                                    shutil.rmtree(temp_chunks_dir)     # Remove the temporary chunks directory after processing
+                                    os.remove(combined_file_path)  # Remove the combined data.tar.gz file after processing
 
                         os.remove(chunk_tar)  # Remove the original chunk tar file after processing
 
