@@ -260,9 +260,6 @@ class Graph:
                         # remove data folder after moving all artifacts to their respective streams
                         shutil.rmtree(data_folder)
 
-                        # remove sqlite database file after moving all artifacts to their respective streams
-                        os.remove(incoming_db_path)
-
                         # move tranfer folder to storage directory after moving all artifacts to their respective streams
                         storage_transfer_folder = self.storage_directory / transfer_folder.name
                         transfer_folder.rename(storage_transfer_folder)
@@ -364,18 +361,10 @@ class Graph:
                                     binary_chunk_files = sorted(temp_chunks_dir.glob("chunk-*.bin"), key=lambda x: x.name)
                                     combine_binary_files(binary_chunk_files, combined_file_path)
 
-                                    # Extract the combined data.tar.gz file into a "./data/data/" folder inside the temp_extract_dir
-                                    tar_extract_dir = temp_extract_dir / "temp_data"
-                                    extract_tar_gz(combined_file_path, tar_extract_dir)
-
-                                    # Move the extracted "data" folder to the temp_extract_dir and remove the temporary extraction directory
-                                    shutil.move(str(tar_extract_dir / "data"), str(temp_extract_dir))
-                                    shutil.move(str(temp_extract_dir / "data" / "anacostia.db"), str(temp_extract_dir / "anacostia.db"))
-
-                                    # After processing, we can remove the temporary extraction directory and the original chunk tar file
-                                    shutil.rmtree(tar_extract_dir)     # Remove the temporary extraction directory after processing
                                     shutil.rmtree(temp_chunks_dir)     # Remove the temporary chunks directory after processing
-                                    os.remove(combined_file_path)  # Remove the combined data.tar.gz file after processing
+
+                                    # Move the processed transfer folder to the staging directory for further processing
+                                    shutil.move(str(temp_extract_dir), str(self.staging_directory / transfer_id))
 
                         os.remove(chunk_tar)  # Remove the original chunk tar file after processing
 
