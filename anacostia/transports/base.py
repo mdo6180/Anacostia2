@@ -278,34 +278,35 @@ class BaseTransport:
         package_path = self.transfers_directory / transfer_id
         log(message=f"Creating transfer package at '{package_path}'", level="info", logger=self.logger)
 
+        # /data folder will contain the user_data folder and the anacostia.db file (and any other files that the transport may need to add to the package)
         self.data_folder_path = package_path / "data"
         self.data_folder_path.mkdir(parents=True, exist_ok=True)
 
+        self.user_data_folder_path = self.data_folder_path / "user_data"  # create a /data folder inside the transfer package for the user to add files to
+        self.user_data_folder_path.mkdir(parents=True, exist_ok=True)
+
         # Yield the path to the /data folder to the user
-        yield self.data_folder_path    
+        yield self.user_data_folder_path    
 
         # create transfer package once user is done adding files to the package
         try:
-            # Copy database file to the /data directory
-            self.conn_manager.copy_database(self.data_folder_path / "anacostia.db")
-
             # Creating tar file from the /data folder
-            # transfer_7bs43.../data -> transfer_7bs43.../data.tar
-            tar_path = package_path / "data.tar"
-            tar_path = create_deterministic_tar(self.data_folder_path, tar_path)
+            # transfer_7bs43.../data/user_data -> transfer_7bs43.../data/user_data.tar
+            user_tar_path = self.data_folder_path / "user_data.tar"
+            user_tar_path = create_deterministic_tar(self.user_data_folder_path, user_tar_path)
 
-            shutil.rmtree(self.data_folder_path)  # Remove the /data folder after creating the .tar file
+            shutil.rmtree(self.user_data_folder_path)  # Remove the /data/user_data folder after creating the .tar file
 
             # Compress tar archive using gzip
-            # transfer_7bs43.../data.tar -> transfer_7bs43.../data.tar.gz
-            gzip_path = package_path / "data.tar.gz"
-            gzip_path = gzip_file(tar_path, gzip_path, compression_level=compression_level, buffer_size=buffer_size)
+            # transfer_7bs43.../data/user_data.tar -> transfer_7bs43.../data/user_data.tar.gz
+            gzip_path = self.data_folder_path / "user_data.tar.gz"
+            gzip_path = gzip_file(user_tar_path, gzip_path, compression_level=compression_level, buffer_size=buffer_size)
 
             # hash the compressed archive and get its size
             gzip_sha256 = hash_file(gzip_path)
             gzip_size = gzip_path.stat().st_size
 
-            os.remove(tar_path)  # Remove the .tar file after creating the .tar.gz file
+            os.remove(user_tar_path)  # Remove the /data/user_data.tar file after creating the /data/user_data.tar.gz file
 
             # determine the number of chunks to create based on the partition size
             # Note: num_chunks = 1 means no partitioning, just one chunk
@@ -359,6 +360,19 @@ class BaseTransport:
                 manifest=json.dumps(asdict(transfer_manifest))
             )
 
+            # Copy database file to the /data directory
+            self.conn_manager.copy_database(self.data_folder_path / "anacostia.db")
+
+            data_tar_path = package_path / "data.tar"
+            data_tar_path = create_deterministic_tar(self.data_folder_path, data_tar_path)
+
+            shutil.rmtree(self.data_folder_path)  # Remove the /data folder after creating the .tar file
+
+            data_gzip_path = package_path / "data.tar.gz"
+            data_gzip_path = gzip_file(data_tar_path, data_gzip_path, compression_level=compression_level, buffer_size=buffer_size)
+
+            os.remove(data_tar_path)  # Remove the /data/data.tar file after creating the /data/data.tar.gz file
+
             if num_chunks == 1:
                 # Creating the final tar file before sending to receiver pipeline
                 final_tar_path = self.transfers_directory / f"{transfer_id}.tar"
@@ -370,7 +384,7 @@ class BaseTransport:
                 chunks_directory.mkdir(parents=True, exist_ok=True)
 
                 chunks: list[ChunkInfo] = partition_file(
-                    source_path=gzip_path,
+                    source_path=data_gzip_path,
                     chunks_directory=chunks_directory,
                     chunk_size=partition_size,
                     buffer_size=buffer_size
@@ -418,7 +432,13 @@ class BaseTransport:
                     chunk_tar = chunks_directory / f"{chunk_folder.name}.tar"
                     create_deterministic_tar(chunk_folder, chunk_tar)
 
+                    # shutil.rmtree(chunk_folder)  # Remove the chunk folder after creating the .tar file
+
             self.transfer_artifacts = []
+
+        except Exception as e:
+            log(message=f"Error occurred while creating transfer package: {e}", level="error", logger=self.logger)
+            raise e
 
         finally:
             # Clean up if necessary
@@ -454,7 +474,7 @@ class BaseTransport:
         dest_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(str(src_path), str(dest_path))
 
-        filepath = dest_path.relative_to(self.data_folder_path).as_posix()  # Store the relative path to the transfers directory
+        filepath = dest_path.relative_to(self.user_data_folder_path).as_posix()  # Store the relative path to the transfers directory
 
         self.transfer_artifacts.append(TransferArtifact(
             artifact_hash=artifact_hash,

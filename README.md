@@ -130,3 +130,29 @@ try:
 except KeyboardInterrupt:
     graph.stop()
 ```
+
+## Transport package format:
+Single package:
+```
+transfer_1234abcd.tar
+    |
+    +-- signature.json
+    +-- transfer_manifest.json
+    +-- data.tar.gz
+        |
+        +-- anacostia.db
+        +-- user_data.tar.gz
+```
+
+Chunked package:
+```
+transfer_1234abcd-chunk-00000.tar
+    |
+    +-- signature.json
+    +-- transfer_manifest.json
+    +-- chunk.json
+    +-- data.tar.gz
+        |
+        +-- anacostia.db
+        +-- user_data.tar.gz
+```
