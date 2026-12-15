@@ -20,7 +20,6 @@ class TransferManifest:
     transfer_artifacts: list[TransferArtifact]
     archive_size: int
     archive_sha256: str
-    chunk_count: int
     source_pipeline_name: str
     destination_pipeline_name: str
     previous_transfer_id: str = None  # Optional field for the previous transfer ID

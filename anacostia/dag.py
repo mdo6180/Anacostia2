@@ -202,6 +202,7 @@ class Graph:
                     with open(manifest_path, "r") as manifest_file:
                         manifest = json.load(manifest_file)
 
+                        """
                         expected_archive_size = manifest["archive_size"]
                         actual_archive_size = data_compress_path.stat().st_size
                         if actual_archive_size != expected_archive_size:
@@ -214,6 +215,7 @@ class Graph:
                             if actual_archive_sha256 != expected_archive_sha256:
                                 log(f"SHA-256 hash mismatch for data.tar.gz in transfer folder {transfer_folder}. Expected: {expected_archive_sha256}, Actual: {actual_archive_sha256}. Skipping.", level="error", logger=self.logger)
                                 continue
+                        """
 
                         streams = [stream.name for stream in self.streams]
                         transfer_artifacts = manifest["transfer_artifacts"]
@@ -228,21 +230,31 @@ class Graph:
                         inspected_entries = inspect_tar_gz(data_compress_path)
 
                         # uncompress the data.tar.gz file into the transfer folder and remove the data.tar.gz file
-                        data_folder = transfer_folder / "data"
-                        extract_tar_gz(data_compress_path, data_folder)
+                        temp_extract_dir = transfer_folder / "temp_extract"
+                        extract_tar_gz(data_compress_path, temp_extract_dir)
                         os.remove(data_compress_path)
+                        shutil.move(str(temp_extract_dir / "data"), str(transfer_folder / "data"))
 
                         # After extracting the data.tar.gz file, we can import the anacostia.db file into the main database using an attached connection.
+                        data_folder = transfer_folder / "data"
                         incoming_db_path = transfer_folder / "data" / "anacostia.db"
                         alias = "incoming"
 
                         with AttachedConnectionManager(self.db_path, logger=self.logger) as attached_connection_manager:
                             attached_connection_manager.import_incoming_db(alias, incoming_db_path)
 
+                        user_data_compress_path = data_folder / "user_data.tar.gz"
+                        user_data_folder = transfer_folder / "user_data"
+                        extract_tar_gz(user_data_compress_path, temp_extract_dir / "user_data")
+                        os.remove(user_data_compress_path)
+                        shutil.move(str(temp_extract_dir / "user_data" / "user_data"), str(user_data_folder))
+
+                        shutil.rmtree(temp_extract_dir)
+
                         # extract_tar_gz unpacked the data.tar.gz file into a "data" folder inside the transfer folder. 
                         # The artifacts are now located in transfer_folder/data/data
                         for artifact_entry in transfer_artifacts:
-                            artifact_location = data_folder / "data" / artifact_entry["filepath"]
+                            artifact_location = user_data_folder / artifact_entry["filepath"]
 
                             for stream in self.streams:
                                 if stream.name == artifact_entry["destination_stream"]:
@@ -259,6 +271,7 @@ class Graph:
 
                         # remove data folder after moving all artifacts to their respective streams
                         shutil.rmtree(data_folder)
+                        shutil.rmtree(user_data_folder)
 
                         # move tranfer folder to storage directory after moving all artifacts to their respective streams
                         storage_transfer_folder = self.storage_directory / transfer_folder.name

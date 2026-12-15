@@ -308,19 +308,12 @@ class BaseTransport:
 
             os.remove(user_tar_path)  # Remove the /data/user_data.tar file after creating the /data/user_data.tar.gz file
 
-            # determine the number of chunks to create based on the partition size
-            # Note: num_chunks = 1 means no partitioning, just one chunk
-            db_size = self.db_path.stat().st_size
-            approximate_total_size = gzip_size + db_size + 1024  # add 1KB for the transfer manifest and signature files
-            num_chunks = ceil(approximate_total_size / partition_size)
-
             # create the transfer manifest
             transfer_manifest = TransferManifest(
                 transfer_id=transfer_id,
                 transfer_artifacts=self.transfer_artifacts,
                 archive_size=gzip_size,
                 archive_sha256=gzip_sha256,
-                chunk_count=num_chunks, 
                 source_pipeline_name=self.pipeline_name,
                 destination_pipeline_name=self.destination_pipeline_name,
                 previous_transfer_id=None,      # can be set if needed
@@ -372,6 +365,12 @@ class BaseTransport:
             data_gzip_path = gzip_file(data_tar_path, data_gzip_path, compression_level=compression_level, buffer_size=buffer_size)
 
             os.remove(data_tar_path)  # Remove the /data/data.tar file after creating the /data/data.tar.gz file
+
+            # determine the number of chunks to create based on the partition size
+            # Note: num_chunks = 1 means no partitioning, just one chunk
+            db_size = self.db_path.stat().st_size
+            approximate_total_size = gzip_size + db_size + 1024  # add 1KB for the transfer manifest and signature files
+            num_chunks = ceil(approximate_total_size / partition_size)
 
             if num_chunks == 1:
                 # Creating the final tar file before sending to receiver pipeline
