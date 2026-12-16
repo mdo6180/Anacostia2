@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import argparse
 import logging
@@ -72,6 +73,21 @@ def create_large_file(path: str, size_mb: int = 10):
         # Trim to exactly the target size
         f.truncate(target_size)
 
+
+def create_random_file(
+    path: str,
+    size_mb: int = 10,
+    buffer_size: int = 1024 * 1024,
+):
+    remaining = size_mb * 1024 * 1024
+
+    with open(path, "wb") as f:
+        while remaining > 0:
+            size = min(buffer_size, remaining)
+            f.write(os.urandom(size))
+            remaining -= size
+
+
 # 2. Define the node's processing function
 @stage.entrypoint
 def node_func():
@@ -94,7 +110,7 @@ def node_func():
                         output_file.write(content)
                         output_file.write("\n")  # Add a newline for clarity
 
-                    create_large_file(path=output_file_path, size_mb=10)    # Append to create a 10MB file in the staging directory
+                    create_random_file(path=output_file_path, size_mb=10)    # Append to create a 10MB file in the staging directory
 
                     # Commit the output artifact to the producer
                     committed_path = producer_path / f"dataset{stage.run_id}" / f"output_{stage.run_id}.txt"
@@ -104,7 +120,7 @@ def node_func():
                     )              
 
                 # copy the committed artifact to the transport package's data folder
-                partition_size = 10 * 1024  # 10 KB partition size for testing
+                partition_size = 1024 * 1024  # 1 MB partition size for testing
                 with simple_transport.create_transfer_package(partition_size=partition_size) as data_folder_path:
                     simple_transport.add_to_package(
                         artifact_hash=committed_artifact.hash,
