@@ -312,7 +312,6 @@ class Graph:
                                     continue
 
                                 transfer_id = transfer_manifest["transfer_id"]
-                                num_chunks_expected = transfer_manifest["chunk_count"]
 
                                 # create a temporary directory to extract the chunk tar file
                                 temp_extract_dir = self.chunks_directory / transfer_id
@@ -334,6 +333,7 @@ class Graph:
                                 # Transfer over chunk.json and chunk-*.bin files to the temp_chunks_dir
                                 chunk_filename = Path(chunk_manifest["chunk_info"]["filename"])
                                 expected_chunk_hash = chunk_manifest["chunk_info"]["sha256"]
+                                num_chunks_expected = chunk_manifest["chunk_count"]
                                 merkle_root = chunk_manifest["merkle_root"]
                                 merkle_proof = chunk_manifest["merkle_proof"]
                                 merkle_proof = [ProofEntry(side=entry["side"], hash=bytes.fromhex(entry["hash"])) for entry in merkle_proof]

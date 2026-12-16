@@ -6,7 +6,6 @@ import logging
 from anacostia.streams.filesystem import DirectoryStream
 from anacostia.transports.base import BaseTransport
 from anacostia.consumer import Consumer
-from anacostia.producers.base import Producer
 from anacostia.producers.filesystem import FileSystemProducer
 from anacostia.node import Stage
 from anacostia.dag import Graph
