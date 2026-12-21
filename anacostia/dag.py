@@ -108,17 +108,25 @@ class Graph:
                 self.conn_manager.insert_node(transport.name, "transport", self.name)
                 transport.setup()
 
-    def get_transfers(self):
+    def get_registered_transfer_ids(self):
         """
         Get all transfers from the global_usage table for this graph.
         """
         with self.conn_manager.read_cursor() as cursor:
             query: sql = f"""
-            SELECT * FROM {self.global_usage_table_name} WHERE pipeline_name = ?;
+            SELECT details FROM {self.global_usage_table_name}
+            JOIN nodes ON {self.global_usage_table_name}.node_name = nodes.node_name
+            WHERE node_type = 'transport';
             """
-            cursor.execute(query, (self.name,))
-            transfers = cursor.fetchall()
-            return transfers
+            cursor.execute(query)
+            transfer_details = cursor.fetchall()
+
+            transfer_ids = []
+            for transfer in transfer_details:
+                details = json.loads(transfer["details"])
+                transfer_ids.append(details.get("transfer_id"))
+                
+            return transfer_ids
 
     def monitor_receiving_directory(self):
         log(f"Monitoring receiving directory at {self.receiving_directory}.", level="info", logger=self.logger)
@@ -132,6 +140,8 @@ class Graph:
                     # check in database if this transfer package has already been processed 
                     # by checking the artifact_usage_events table for an entry with a UUID equal to the 
                     # transfer_<UUID> file inside the tar file.
+                    # Note: at this point in the process, the incoming database has not yet been imported into the main database.
+                    transfer_ids = self.get_registered_transfer_ids()
 
                     try:
                         with tarfile.open(transfer_package, "r") as tar:
