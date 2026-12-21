@@ -154,7 +154,7 @@ class BaseTransport:
             # Trigger to automatically insert transfer artifacts when a new transfer is added
             # Consider removing this trigger and manually inserting into transfer_artifacts_table
             query: sql = f"""
-            CREATE TRIGGER insert_transfer_artifacts
+            CREATE TRIGGER IF NOT EXISTS insert_transfer_artifacts
             AFTER INSERT ON {self.transfers_table}
             BEGIN
                 INSERT INTO {self.transfer_artifacts_table} (
