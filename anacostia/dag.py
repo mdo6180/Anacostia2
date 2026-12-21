@@ -70,6 +70,7 @@ class Graph:
 
         self.conn_manager = ConnectionManager(self.db_path, logger=self.logger)
         self.conn_manager.create_global_tables()
+        self.conn_manager.insert_node(self.name, "pipeline", self.name)
 
         self.streams: List[Stream] = []
 
@@ -78,6 +79,7 @@ class Graph:
             node.set_pipeline_name(self.name)  # Set the pipeline name for the node to the graph's name
             node.set_db_path(self.db_path)
             node.initialize_db_connection(self.db_path)
+            self.conn_manager.insert_node(node.name, "stage", self.name)
             node.set_db_folder(self.db_folder)
             node.set_staging_directory(self.staging_directory)
             node.setup()
@@ -85,8 +87,10 @@ class Graph:
             for consumer in node.consumers:
                 consumer.set_pipeline_name(self.name)
                 consumer.set_db_path(self.db_path)
+                self.conn_manager.insert_node(consumer.name, "consumer", self.name)
                 consumer.stream.set_pipeline_name(self.name)
                 consumer.stream.initialize_db_connection(self.db_path)
+                self.conn_manager.insert_node(consumer.stream.name, "stream", self.name)
                 consumer.stream.setup()
                 self.streams.append(consumer.stream)
                 
@@ -94,13 +98,27 @@ class Graph:
                 producer.set_pipeline_name(self.name)
                 producer.set_db_folder(self.db_folder)
                 producer.initialize_db_connection(self.db_path)
+                self.conn_manager.insert_node(producer.name, "producer", self.name)
                 producer.setup()
 
             for transport in node.transports:
+                transport.set_pipeline_name(self.name)  # Set the pipeline name for the transport to the graph's name
                 transport.set_db_folder(self.db_folder)
                 transport.initialize_db_connection(self.db_path)
+                self.conn_manager.insert_node(transport.name, "transport", self.name)
                 transport.setup()
-                transport.set_pipeline_name(self.name)  # Set the pipeline name for the transport to the graph's name
+
+    def get_transfers(self):
+        """
+        Get all transfers from the global_usage table for this graph.
+        """
+        with self.conn_manager.read_cursor() as cursor:
+            query: sql = f"""
+            SELECT * FROM {self.global_usage_table_name} WHERE pipeline_name = ?;
+            """
+            cursor.execute(query, (self.name,))
+            transfers = cursor.fetchall()
+            return transfers
 
     def monitor_receiving_directory(self):
         log(f"Monitoring receiving directory at {self.receiving_directory}.", level="info", logger=self.logger)
@@ -110,6 +128,11 @@ class Graph:
             # The tar file contains a transfer_manifest.json, a signature.json, and maybe a chunk.json
             for transfer_package in self.receiving_directory.iterdir():
                 if transfer_package.is_file() and transfer_package.suffix == ".tar" and transfer_package.name.startswith("transfer_"):
+
+                    # check in database if this transfer package has already been processed 
+                    # by checking the artifact_usage_events table for an entry with a UUID equal to the 
+                    # transfer_<UUID> file inside the tar file.
+
                     try:
                         with tarfile.open(transfer_package, "r") as tar:
                             contents = [Path(member.name) for member in tar.getmembers()]
@@ -201,21 +224,6 @@ class Graph:
                     manifest_path = transfer_folder / "transfer_manifest.json"
                     with open(manifest_path, "r") as manifest_file:
                         manifest = json.load(manifest_file)
-
-                        """
-                        expected_archive_size = manifest["archive_size"]
-                        actual_archive_size = data_compress_path.stat().st_size
-                        if actual_archive_size != expected_archive_size:
-                            log(f"Size mismatch for data.tar.gz in transfer folder {transfer_folder}. Expected: {expected_archive_size}, Actual: {actual_archive_size}. Skipping.", level="error", logger=self.logger)
-                            continue
-
-                        expected_archive_sha256 = manifest["archive_sha256"]
-                        with open(data_compress_path, "rb") as f:
-                            actual_archive_sha256 = hash_file_object(f)
-                            if actual_archive_sha256 != expected_archive_sha256:
-                                log(f"SHA-256 hash mismatch for data.tar.gz in transfer folder {transfer_folder}. Expected: {expected_archive_sha256}, Actual: {actual_archive_sha256}. Skipping.", level="error", logger=self.logger)
-                                continue
-                        """
 
                         streams = [stream.name for stream in self.streams]
                         transfer_artifacts = manifest["transfer_artifacts"]
