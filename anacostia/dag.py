@@ -115,16 +115,17 @@ class Graph:
         with self.conn_manager.read_cursor() as cursor:
             query: sql = f"""
             SELECT details FROM {self.global_usage_table_name}
-            JOIN nodes ON {self.global_usage_table_name}.node_name = nodes.node_name
-            WHERE node_type = 'transport';
+            JOIN nodes ON {self.global_usage_table_name}.node_name = nodes.node_name 
+            WHERE node_type = 'pipeline' and state = 'unpackaged';
             """
             cursor.execute(query)
             transfer_details = cursor.fetchall()
 
             transfer_ids = []
             for transfer in transfer_details:
-                details = json.loads(transfer["details"])
-                transfer_ids.append(details.get("transfer_id"))
+                transfer = transfer[0]  # unpack the tuple
+                details = json.loads(transfer)
+                transfer_ids.append(details["transfer_id"])
                 
             return transfer_ids
 
@@ -138,10 +139,12 @@ class Graph:
                 if transfer_package.is_file() and transfer_package.suffix == ".tar" and transfer_package.name.startswith("transfer_"):
 
                     # check in database if this transfer package has already been processed 
-                    # by checking the artifact_usage_events table for an entry with a UUID equal to the 
-                    # transfer_<UUID> file inside the tar file.
                     # Note: at this point in the process, the incoming database has not yet been imported into the main database.
-                    transfer_ids = self.get_registered_transfer_ids()
+                    transfer_id = transfer_package.stem
+                    registered_transfer_ids = self.get_registered_transfer_ids()
+                    if transfer_id in registered_transfer_ids:
+                        log(f"Transfer package {transfer_package} has already been processed.", level="info", logger=self.logger)
+                        continue
 
                     try:
                         with tarfile.open(transfer_package, "r") as tar:
@@ -192,7 +195,7 @@ class Graph:
                                     node_name=self.name,
                                     pipeline_name=self.name,
                                     state="received",
-                                    details={"transfer_package": str(transfer_package.name)}
+                                    details=manifest
                                 )
 
                             log(f"Extracting transfer package {transfer_package} to staging directory.", level="info", logger=self.logger)
@@ -204,7 +207,7 @@ class Graph:
                                 node_name=self.name,
                                 pipeline_name=self.name,
                                 state="unpackaged",
-                                details={"transfer_package": str(transfer_package.name)}
+                                details=manifest
                             )
 
                     except Exception as e:

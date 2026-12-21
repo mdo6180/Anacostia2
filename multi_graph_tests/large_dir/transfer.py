@@ -1,6 +1,7 @@
 from pathlib import Path
 import argparse
 import shutil
+import time
 
 
 
@@ -23,3 +24,5 @@ if __name__ == "__main__":
             else:
                 transport_package.rename(dest_file_path)
                 print(f"Moved {transport_package} to {dest_file_path}")
+
+        time.sleep(1.5)  # Sleep for 1.5 seconds between moving each package
