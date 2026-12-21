@@ -213,7 +213,7 @@ class BaseTransport:
 
     def record_transfer(self, manifest_hash: str, manifest_signature: str, manifest: str):
         """
-        Record a transfer in the local transfer table.
+        Record a transfer in the local transfer table and the global usage table.
         """
         with self.conn_manager.write_cursor() as cursor:
             query: sql = f"""
@@ -221,6 +221,12 @@ class BaseTransport:
             VALUES (?, ?, ?, ?);
             """
             cursor.execute(query, (manifest_hash, manifest_signature, manifest, self.name))
+
+            query: sql = f"""
+            INSERT INTO {self.global_usage_table_name} (artifact_hash, node_name, pipeline_name, run_id, state, details)
+            VALUES (?, ?, ?, ?, ?, ?);
+            """
+            cursor.execute(query, (manifest_hash, self.name, self.pipeline_name, self.run_id, "created", manifest))
 
     def record_chunks(self, transfer_manifest_hash: str, chunks: list[ChunkManifest]):
         """
