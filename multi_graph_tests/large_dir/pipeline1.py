@@ -52,10 +52,10 @@ logger = logging.getLogger(__name__)
 stream = DirectoryStream(name="odd_folder", directory=input_path1, logger=logger)
 stream_consumer_odd = Consumer(name="stream_consumer_odd", stream=stream, logger=logger)
 producer = Producer(name="test_producer", directory=producer_path, logger=logger)
-simple_transport = BaseTransport(
+pipeline2_transport = BaseTransport(
     name="combined_transport", transfers_directory=transport_package_dir, destination_pipeline_name="Pipeline2", logger=logger
 )
-stage = Stage(name="TestNode", consumers=[stream_consumer_odd], producers=[producer], transports=[simple_transport], logger=logger)
+stage = Stage(name="TestNode", consumers=[stream_consumer_odd], producers=[producer], transports=[pipeline2_transport], logger=logger)
 
 # 2. Create the graph with the node
 graph = Graph(name="Pipeline1", nodes=[stage], db_folder=db_folder_path, logger=logger)
@@ -103,8 +103,8 @@ def node_func():
                     )              
 
                 # copy the committed artifact to the transport package's data folder
-                with simple_transport.create_transfer_package() as data_folder_path:
-                    simple_transport.add_to_package(
+                with pipeline2_transport.create_transfer_package() as data_folder_path:
+                    pipeline2_transport.add_to_package(
                         artifact_hash=committed_artifact.hash,
                         src_path=committed_path,
                         dest_path=data_folder_path / f"dataset{stage.run_id}" / committed_path.name,

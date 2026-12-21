@@ -30,7 +30,7 @@ class BaseTransport:
     ):
         """
         name: name of the Transport
-        packages_directory: directory where all of the Transport's packages will be stored.
+        transfers_directory: directory where all of the Transport's packages will be stored.
         hash_chunk_size: size of the chunks to read when hashing files.
             - -1: no chunking, hash the entire file at once (default)
             - 1_048_576: 1 MB
@@ -211,6 +211,20 @@ class BaseTransport:
             """
             cursor.execute(query)
 
+    def restart_transport(self):
+        self.clear_staging_directory()
+
+    def clear_staging_directory(self):
+        # clear any temp files in the staging directory from previous runs, so that we don't have any leftover temp files when we start a new run
+        for filename in os.listdir(self.transfers_directory):
+            path = os.path.join(self.transfers_directory, filename)
+            if os.path.isfile(path):
+                self.logger.warning(f"Transport {self.name} found leftover file {path} in staging directory from previous run. Removing it.")
+                os.remove(path)
+            elif os.path.isdir(path):
+                self.logger.warning(f"Transport {self.name} found leftover directory {path} in staging directory from previous run. Removing it.")
+                shutil.rmtree(path)
+    
     def record_transfer(self, manifest_hash: str, manifest_signature: str, manifest: str):
         """
         Record a transfer in the local transfer table and the global usage table.
