@@ -108,7 +108,7 @@ class Graph:
                 self.conn_manager.insert_node(transport.name, "transport", self.name)
                 transport.setup()
 
-    def get_registered_transfer_ids(self):
+    def get_unpackaged_transfers(self):
         """
         Get all transfers from the global_usage table for this graph.
         """
@@ -141,8 +141,8 @@ class Graph:
                     # check in database if this transfer package has already been processed 
                     # Note: at this point in the process, the incoming database has not yet been imported into the main database.
                     transfer_id = transfer_package.stem
-                    registered_transfer_ids = self.get_registered_transfer_ids()
-                    if transfer_id in registered_transfer_ids:
+                    unpackaged_transfer_ids = self.get_unpackaged_transfers()
+                    if transfer_id in unpackaged_transfer_ids:
                         log(f"Transfer package {transfer_package} has already been processed.", level="info", logger=self.logger)
                         continue
 

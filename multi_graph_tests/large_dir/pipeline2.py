@@ -73,6 +73,16 @@ def node_func():
                 content = input_file.read()
                 logger.info(f"processing artifact with content '{content}' in run {stage.run_id} with location {input_artifact_path}")
 
+            artifact_obj = low_side_bundle[0]
+            artifact_location = artifact_obj.location
+            input_folder_path = artifact_location["path"]
+
+            for input_artifact_path in Path(input_folder_path).iterdir():            
+                with open(input_artifact_path, "r") as input_file:
+                    content = input_file.readline()
+                    content = content.strip("\n")
+                    logger.info(f"processing artifact with content '{content}' in run {stage.run_id} with location {input_artifact_path}")
+
 # 4. Start the pipeline
 graph.start()
 try:
