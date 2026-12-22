@@ -242,25 +242,21 @@ class BaseTransport:
             """
             cursor.execute(query, (manifest_hash, self.name, self.pipeline_name, self.run_id, "created", manifest))
 
-    def record_chunks(self, transfer_manifest_hash: str, chunks: list[ChunkManifest]):
+    def record_chunk(self, chunk: ChunkManifest):
         """
-        Record chunks in the local chunks table.
+        Record a chunk in the local chunks table.
 
-        transfer_manifest_hash: hash of the transfer manifest that these chunks belong to
-        chunks: list of ChunkManifest objects to record
+        transfer_manifest_hash: hash of the transfer manifest that this chunk belongs to
+        chunk: ChunkManifest object to record
         """
 
         with self.conn_manager.write_cursor() as cursor:
             query: sql = f"""
-            INSERT INTO {self.chunks_table} (chunk_index, chunk_json, manifest_hash)
-            VALUES (?, ?, ?);
+            INSERT INTO {self.global_usage_table_name} (artifact_hash, node_name, pipeline_name, run_id, state, details)
+            VALUES (?, ?, ?, ?, ?, ?);
             """
-            cursor.executemany(
-                query, 
-                [
-                    (chunk.index, json.dumps(chunk), transfer_manifest_hash) 
-                    for chunk in chunks
-                ]
+            cursor.execute(
+                query, (chunk.chunk_info.sha256, self.name, self.pipeline_name, self.run_id, "created", json.dumps({**asdict(chunk)}))
             )
 
     @contextmanager
@@ -447,6 +443,9 @@ class BaseTransport:
                             indent=2,
                         )
                         manifest_file.write("\n")
+
+                        # record the chunk in the local chunks table and the global usage table
+                        self.record_chunk(chunk=chunk_manifest)
 
                     chunk_tar = chunks_directory / f"{chunk_folder.name}.tar"
                     create_deterministic_tar(chunk_folder, chunk_tar)
