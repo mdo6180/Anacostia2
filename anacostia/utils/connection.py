@@ -64,6 +64,10 @@ class ConnectionManager:
                     node_name TEXT,
                     node_type TEXT,
                     pipeline_name TEXT,
+                    predecessor_name TEXT DEFAULT NULL,
+                    predecessor_type TEXT DEFAULT NULL,
+                    successor_name TEXT DEFAULT NULL,
+                    successor_type TEXT DEFAULT NULL,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (node_name, pipeline_name)
                 );
@@ -130,12 +134,12 @@ class ConnectionManager:
             """
             cursor.execute(query, (chunk_hash, chunk_manifest_hash, transfer_id, state))
 
-    def insert_node(self, node_name: str, node_type: str, pipeline_name: str) -> None:
+    def insert_node(self, node_name: str, node_type: str, pipeline_name: str, predecessor_name: str = None, predecessor_type: str = None, successor_name: str = None, successor_type: str = None) -> None:
         with self.write_cursor() as cursor:
             query: sql = f"""
-                INSERT OR IGNORE INTO nodes (node_name, node_type, pipeline_name) VALUES (?, ?, ?);
+                INSERT OR IGNORE INTO nodes (node_name, node_type, pipeline_name, predecessor_name, predecessor_type, successor_name, successor_type) VALUES (?, ?, ?, ?, ?, ?, ?);
             """
-            cursor.execute(query, (node_name, node_type, pipeline_name))
+            cursor.execute(query, (node_name, node_type, pipeline_name, predecessor_name, predecessor_type, successor_name, successor_type))
         
     def insert_run_event(self, artifact_hash: str, node_name: str, pipeline_name: str, state: str, run_id: int = None, details: JsonDict = None) -> None:
         if state not in ['created', 'committed', 'detected', 'primed', 'using', 'used', 'ignored', 'sent', 'received', 'packaged', 'unpackaged', 'deleted']:

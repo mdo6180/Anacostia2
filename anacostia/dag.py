@@ -85,27 +85,43 @@ class Graph:
             node.setup()
 
             for consumer in node.consumers:
+                stream = consumer.stream
+
                 consumer.set_pipeline_name(self.name)
                 consumer.set_db_path(self.db_path)
-                self.conn_manager.insert_node(consumer.name, "consumer", self.name)
-                consumer.stream.set_pipeline_name(self.name)
-                consumer.stream.initialize_db_connection(self.db_path)
-                self.conn_manager.insert_node(consumer.stream.name, "stream", self.name)
-                consumer.stream.setup()
-                self.streams.append(consumer.stream)
+                self.conn_manager.insert_node(
+                    node_name=consumer.name, node_type="consumer", pipeline_name=self.name, 
+                    predecessor_name=stream.name, predecessor_type="stream",
+                    successor_name=node.name, successor_type="stage"
+                )
+
+                stream.set_pipeline_name(self.name)
+                stream.initialize_db_connection(self.db_path)
+                self.conn_manager.insert_node(
+                    node_name=stream.name, node_type="stream", pipeline_name=self.name,
+                    successor_name=consumer.name, successor_type="consumer"
+                )
+                stream.setup()
+                self.streams.append(stream)
                 
             for producer in node.producers:
                 producer.set_pipeline_name(self.name)
                 producer.set_db_folder(self.db_folder)
                 producer.initialize_db_connection(self.db_path)
-                self.conn_manager.insert_node(producer.name, "producer", self.name)
+                self.conn_manager.insert_node(
+                    node_name=producer.name, node_type="producer", pipeline_name=self.name,
+                    predecessor_name=node.name, predecessor_type="stage"
+                )
                 producer.setup()
 
             for transport in node.transports:
                 transport.set_pipeline_name(self.name)  # Set the pipeline name for the transport to the graph's name
                 transport.set_db_folder(self.db_folder)
                 transport.initialize_db_connection(self.db_path)
-                self.conn_manager.insert_node(transport.name, "transport", self.name)
+                self.conn_manager.insert_node(
+                    node_name=transport.name, node_type="transport", pipeline_name=self.name,
+                    predecessor_name=node.name, predecessor_type="stage"
+                )
                 transport.setup()
 
     def get_unpackaged_transfers(self):

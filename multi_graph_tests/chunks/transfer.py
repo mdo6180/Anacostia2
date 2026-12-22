@@ -1,6 +1,7 @@
 from pathlib import Path
 import argparse
 import shutil
+import time
 
 
 
@@ -26,3 +27,5 @@ if __name__ == "__main__":
                 else:
                     chunk.rename(dest_chunk_path)
                     print(f"Moved {chunk} to {dest_chunk_path}")
+
+                time.sleep(1)
