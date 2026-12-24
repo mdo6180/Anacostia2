@@ -1,3 +1,4 @@
+from dataclasses import asdict
 import json
 import shutil
 import threading
@@ -18,7 +19,7 @@ from anacostia.utils.hashing import hash_file_object
 from anacostia.utils.extraction import inspect_tar_gz, extract_tar_gz
 from anacostia.utils.merkle_tree import ProofEntry, verify_proof
 from anacostia.utils.logging import log_exception
-from anacostia.utils.chunk import combine_binary_files
+from anacostia.utils.chunk import ChunkManifest, combine_binary_files
 
 sql = str   # alias of the str type for syntax highlighting using the Python Inline Source Syntax Highlighting extension by Sam Willis in VSCode.
 
@@ -144,6 +145,20 @@ class Graph:
                 transfer_ids.append(details["transfer_id"])
                 
             return transfer_ids
+
+    def record_chunk_event(self, chunk_manifest: ChunkManifest, state: str):
+        with self.conn_manager.write_cursor() as cursor:
+            query: sql = f"""
+                INSERT OR IGNORE INTO {self.global_usage_table_name} (artifact_hash, node_name, pipeline_name, run_id, state, details)
+                VALUES (?, ?, ?, NULL, ?, ?);
+            """
+            cursor.execute(
+                query, 
+                (
+                    chunk_manifest.chunk_info.sha256, self.name, self.name, state, 
+                    json.dumps(chunk_manifest.to_dict())
+                )
+            )
 
     def monitor_receiving_directory(self):
         log(f"Monitoring receiving directory at {self.receiving_directory}.", level="info", logger=self.logger)
@@ -335,7 +350,9 @@ class Graph:
                             ):
                                 transfer_manifest = json.load(transfer_manifest_file)
                                 signature_json = json.load(signature_file)
+
                                 chunk_manifest = json.load(chunk_manifest_file)
+                                chunk_manifest = ChunkManifest.from_dict(chunk_manifest)
 
                                 destination_pipeline_name = transfer_manifest["destination_pipeline_name"]
                                 if destination_pipeline_name != self.name:
@@ -368,13 +385,11 @@ class Graph:
                                     json.dump(signature_json, f, indent=4)
 
                                 # Transfer over chunk.json and chunk-*.bin files to the temp_chunks_dir
-                                chunk_filename = Path(chunk_manifest["chunk_info"]["filename"])
-                                expected_chunk_hash = chunk_manifest["chunk_info"]["sha256"]
-                                num_chunks_expected = chunk_manifest["chunk_count"]
-                                merkle_root = chunk_manifest["merkle_root"]
-                                merkle_proof = chunk_manifest["merkle_proof"]
-                                merkle_proof = [ProofEntry(side=entry["side"], hash=bytes.fromhex(entry["hash"])) for entry in merkle_proof]
-                                chunk_manifest_hash = hash_file_object(chunk_manifest_file)
+                                chunk_filename = Path(chunk_manifest.chunk_info.filename)
+                                expected_chunk_hash = chunk_manifest.chunk_info.sha256
+                                num_chunks_expected = chunk_manifest.chunk_count
+                                merkle_root = chunk_manifest.merkle_root
+                                merkle_proof = chunk_manifest.merkle_proof
 
                                 # Extract the chunk binary file to the temp_chunks_dir
                                 with tar.extractfile(str(chunk_folder / chunk_filename)) as chunk_file:
@@ -391,16 +406,14 @@ class Graph:
                                     with open(temp_chunks_dir / chunk_filename.name, "wb") as f:
                                         shutil.copyfileobj(chunk_file, f)
 
-                                    self.conn_manager.insert_chunk_event(
-                                        chunk_hash=chunk_hash,
-                                        chunk_manifest_hash=chunk_manifest_hash,
-                                        transfer_id=transfer_id,
+                                    self.record_chunk_event(
+                                        chunk_manifest=chunk_manifest,
                                         state="received"
                                     )
 
                                 temp_chunk_json_path = temp_chunks_dir / f"{chunk_filename.stem}.json"
                                 with open(temp_chunk_json_path, "w", encoding="utf-8") as f:
-                                    json.dump(chunk_manifest, f, indent=4)
+                                    json.dump(chunk_manifest.to_dict(), f, indent=4)
 
                                 current_chunk_count = sum(1 for f in temp_chunks_dir.glob("*.bin") if f.is_file())
                                 if current_chunk_count == num_chunks_expected:

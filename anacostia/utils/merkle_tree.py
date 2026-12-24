@@ -13,6 +13,19 @@ class ProofEntry:
     side: Side
     hash: Hash
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "ProofEntry":
+        return cls(
+            side=data["side"],
+            hash=bytes.fromhex(data["hash"])
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "side": self.side,
+            "hash": self.hash.hex()
+        }
+
 
 def sha256(data: bytes) -> Hash:
     return hashlib.sha256(data).digest()

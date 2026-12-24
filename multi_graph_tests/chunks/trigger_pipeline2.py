@@ -16,7 +16,7 @@ if __name__ == "__main__":
     pipeline2_dir = testing_artifacts_dir / "pipeline2"
     input_path2 = pipeline2_dir / "high_side_local"
 
-    for i in range(1):
+    for i in range(2):
         num_artifacts = len([f for f in input_path2.iterdir() if f.is_file()])
         create_file(input_path2 / f"test_file{num_artifacts}.txt", f"incoming2 {i}")
         time.sleep(1.5)

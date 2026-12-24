@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
 from pathlib import Path
 import hashlib
 import os
@@ -24,6 +25,36 @@ class ChunkManifest:
     merkle_root: str
     merkle_leaf_index: int
     merkle_proof: list[ProofEntry]
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "ChunkManifest":
+        return cls(
+            transfer_id=data["transfer_id"],
+            chunk_count=data["chunk_count"],
+            chunk_info=ChunkInfo(**data["chunk_info"]),
+            merkle_root=data["merkle_root"],
+            merkle_leaf_index=data["merkle_leaf_index"],
+            merkle_proof=[
+                ProofEntry.from_dict(entry)
+                for entry in data["merkle_proof"]
+            ]
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "transfer_id": self.transfer_id,
+            "chunk_count": self.chunk_count,
+            "chunk_info": asdict(self.chunk_info),
+            "merkle_root": self.merkle_root,
+            "merkle_leaf_index": self.merkle_leaf_index,
+            "merkle_proof": [
+                entry.to_dict()
+                for entry in self.merkle_proof
+            ]
+        }
+
+    def to_json(self, **kwargs) -> str:
+        return json.dumps(self.to_dict(), **kwargs)
 
 
 def partition_file(
